@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "version": "0.1.0",
+  "license": "MIT",
   "description": "Deck library, sharing and co-editing for people and agents, around the pptxkit engine",
   "devDependencies": {
     "@biomejs/biome": "^2.5.7",

@@ -106,5 +106,5 @@ Themes, masters and layouts are documents of their own, named by id, so many dec
 1. **Layouts in PowerPoint**: import a template, export a deck built on it, open the file in PowerPoint, try Change Layout and Reset, and compare its masters with the template's. The design in [scope section 3](spec-v0/scope.md#3-themes-masters-and-layouts) is a hypothesis until this passes. First test issue. The template in the repo is a made-up one; a real client template is tried on the VPS only.
 2. **Preset ids**: check each effect of [scope section 4](spec-v0/scope.md#4-animations) in PowerPoint before it ships.
 3. **python-pptx**: pinned for now; decide to vendor or fork once a bug in it blocks decks.
-4. **Licences**: neither this repo nor Blattomat has a LICENSE file. Choose one for decks, and settle Blattomat's (blattwerk issue #889) before its code moves here.
+4. **Licences**: this repo is MIT. Blattomat has no LICENSE file. Settle its licence (blattwerk issue #889) before its code moves here.
 5. **Deloitte**: check the employment contract and Deloitte's IP policy before anything is built for Deloitte to host (see [idea.md](idea.md)).
