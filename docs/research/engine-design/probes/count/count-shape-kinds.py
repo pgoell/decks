@@ -1,5 +1,5 @@
 """Counts per pptx, no text, no names: who saved it, shape kinds, duplicate ids, timing."""
-import sys, zipfile, re, collections
+import sys, zipfile, re, collections, hashlib
 import xml.etree.ElementTree as E
 A='{http://schemas.openxmlformats.org/drawingml/2006/main}';P='{http://schemas.openxmlformats.org/presentationml/2006/main}'
 tot=collections.Counter(); seen=set()
@@ -27,7 +27,7 @@ for i,f in enumerate(sys.argv[1:]):
             elif e.tag==P+'grpSp': c['group']+=1
             elif e.tag==P+'graphicFrame':
                 u=e.find('.//'+A+'graphicData').get('uri').rsplit('/',1)[-1]; c['frame:'+u]+=1
-    key=(app,tuple(sorted(c.items())))
+    key=hashlib.sha256(b''.join(z.read(s) for s in sorted(n) if re.fullmatch(r'ppt/slides/slide\d+\.xml',s))).hexdigest()
     if key in seen: continue
     seen.add(key)
     print(i,app,dict(c)); 

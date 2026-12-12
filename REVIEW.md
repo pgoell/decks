@@ -29,7 +29,7 @@ Delete a row that no longer fires. For example:
 No app runs yet. These rules come from [docs/engine-design.md](docs/engine-design.md) and [docs/spec-v0/scope.md](docs/spec-v0/scope.md), section 11:
 
 - Every deck is private until its owner shares it. Every read and write checks the caller's role on that deck, also over MCP and for files. A deck you may not see answers 404.
-- Decks, uploads and exports live on the server's data volume only.
+- A deck in the app, with its uploads and exports, lives on the server's data volume only. A local deck folder stays on its owner's machine until they push it to the app. Neither enters this repo, an issue, a pull request or a CI log.
 - Raw HTML, SVG and script blocks are untrusted. They run in a sandboxed frame without the session.
 - `CLAUDE_CODE_OAUTH_TOKEN` lives in the repo's secrets.
 

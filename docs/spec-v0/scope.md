@@ -131,7 +131,7 @@ New decks use typed blocks first. Each write answers with a warning when a slide
 
 The code is public; the decks are not. Many decks hold client material.
 
-- Every deck, upload, theme, master, comment and export lives on the VPS data volume only, as in Blattomat. Nothing of it enters this repo, a GitHub issue, a pull request, a CI log or a container image.
+- In the app, every deck, upload, theme, master, comment and export lives on the VPS data volume only, as in Blattomat. A local deck folder stays on its owner's machine, under that machine's own file permissions, until they push it to the app; keep it out of public repos. Nothing of either enters this repo, a GitHub issue, a pull request, a CI log or a container image.
 - Tests and fixtures use made-up decks only. No real deck, not even a slide of one, becomes a fixture or a screenshot in the repo. Research notes name no deck and no client; counts across decks are fine.
 - Every page and file sits behind the login; a request for someone else's deck gets a 404. Exports and uploads are served through the app after an owner check, never from a public path.
 - Feedback about the tool goes through the same privacy check as Blattomat's feedback job before anything reaches a public issue.

@@ -9,8 +9,8 @@ class Deck{constructor(r){this.r=structuredClone(r);this.v=0;this.log=[]}
   const inv=ops.map(o=>({id:o.id,prop:o.prop,value:structuredClone(o.prop==='*'?this.r[o.id]??null:this.r[o.id][o.prop]??null)})).reverse();
   for(const o of ops){if(o.prop==='*'){if(o.value===null)delete this.r[o.id];else this.r[o.id]=structuredClone(o.value)}else this.r[o.id][o.prop]=structuredClone(o.value)}
   this.log.push({actor,ops,inv});return{v:++this.v}}
- undo(v,actor){const t=this.log[v-1];const later=new Set(this.log.slice(v).flatMap(x=>x.ops.map(key)));const gone=new Set(this.log.slice(v).flatMap(x=>x.ops.filter(o=>o.prop==='*').map(o=>o.id)));
-  const ops=t.inv.filter(o=>!later.has(key(o))&&!gone.has(o.id)&&(this.r[o.id]||o.prop==='*'));return{...this.commit({actor,kind:'person',ops}),skipped:t.inv.length-ops.length}}}
+ undo(v,actor){const t=this.log[v-1];const after=this.log.slice(v).flatMap(x=>x.ops);const later=new Set(after.map(key));const touched=new Set(after.map(o=>o.id));const gone=new Set(this.log.slice(v).flatMap(x=>x.ops.filter(o=>o.prop==='*').map(o=>o.id)));
+  const ops=t.inv.filter(o=>!(o.prop==='*'?touched.has(o.id):later.has(key(o)))&&!gone.has(o.id)&&(this.r[o.id]||o.prop==='*'));return{...this.commit({actor,kind:'person',ops}),skipped:t.inv.length-ops.length}}}
 const diff=(a,b)=>{const ops=[];for(const id of new Set([...Object.keys(a),...Object.keys(b)])){if(!a[id]||!b[id]){ops.push({id,prop:'*',value:b[id]??null});continue}
  for(const p of new Set([...Object.keys(a[id]),...Object.keys(b[id])]))if(JSON.stringify(a[id][p])!==JSON.stringify(b[id][p]))ops.push({id,prop:p,value:b[id][p]??null})}return ops};
 const d=new Deck({a:{box:[0,0,10,10],text:'x'},b:{box:[5,5,5,5],locked:true},c:{text:'c'}});
@@ -22,6 +22,9 @@ console.log('agent text on moved box:',d.commit({actor:'ag',kind:'agent',base:0,
 console.log('agent moves same box, stale:',d.commit({actor:'ag',kind:'agent',base:0,ops:[{id:'a',prop:'box',value:[1,1,1,1]}]}));
 console.log('agent on locked:',d.commit({actor:'ag',kind:'agent',base:2,ops:[{id:'b',prop:'box',value:[0,0,0,0]}]}));
 console.log('person undoes own drag, agent text stays:',d.undo(1,'p'),JSON.stringify(d.r.a));
+const u=new Deck({});u.commit({actor:'p',kind:'person',ops:[{id:'n',prop:'*',value:{text:'new'}}]});
+u.commit({actor:'ag',kind:'agent',base:1,ops:[{id:'n',prop:'text',value:'later words'}]});
+console.log('undoing a creation keeps a later edit:',u.undo(1,'p'),JSON.stringify(u.r));
 // random: two replicas that apply the same ordered log agree; a full file write equals its ops
 let bad=0;for(let i=0;i<2000;i++){const a=new Deck(snap),R=n=>Math.floor(Math.random()*n);for(let k=0;k<20;k++){const id='abc'[R(3)],x=R(10);
  a.commit({actor:'p'+R(2),kind:R(2)?'person':'agent',base:Math.max(0,a.v-R(3)),ops:[x==0?{id,prop:'*',value:a.r[id]?null:{text:'n'}}:{id,prop:['box','text'][R(2)],value:x}]})}

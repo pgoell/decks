@@ -43,8 +43,10 @@ type Slide = { order: string; layout: Id; notes: Para[]; hidden?: boolean; trans
 type Block = { order: string; slot?: { type: PhType; idx: number }
 	box?: Box               // absent: the block takes its box from the layout
 	locked?: boolean; src?: Src; content: Content }
-type Content = Text | Shape | Image | Table | Chart | Svg | Html
-	| { type: 'foreign'; label: string; preview?: string } // SmartArt, media: can move, cannot be edited inside
+type Content = Text | Shape | Image | Table | Chart | Svg | Html | Media | Script
+	| { type: 'foreign'; label: string; preview?: string } // SmartArt: can move, cannot be edited inside
+type Media = { type: 'video' | 'audio'; asset: string; poster?: string; start?: number; end?: number; loop?: boolean; play: 'click' | 'auto' }
+type Script = { type: 'script'; asset: string; settings: Record<string, Json>; poster: string; duration?: number } // seconds; absent: interactive
 type Src = { part: string; creationId?: string; shape: number; nth: number; sha: string }
 
 type Op = { t: 'set'; id: Id; path: string; value: Json } | { t: 'add'; parent: Id; id: Id; node: Json } | { t: 'del'; id: Id }
@@ -101,7 +103,7 @@ The app is a Node server with SQLite. It adds accounts, the deck library, sharin
 
 | Format | In | Out | Lost |
 |---|---|---|---|
-| PowerPoint | Text, shapes, pictures, tables, notes, theme, masters, layouts become editable. The rest becomes `foreign`. | Patches the original, or writes a new native file. | HTML blocks become pictures. SVG keeps a vector copy beside a picture. |
+| PowerPoint | Text, shapes, pictures, tables, notes, theme, masters, layouts become editable. The rest becomes `foreign`. | Patches the original, or writes a new native file. | HTML blocks become pictures. SVG keeps a vector copy beside a picture. Script blocks become their poster, or a video if they have a `duration`. |
 | Google Slides | Google converts it to `.pptx`, then the PowerPoint import runs. | The PowerPoint export, converted by Google. | Delays, motion paths, Morph, embedded fonts. Nobody has tested the rest. |
 | HTML | Our own files come back exactly. In other HTML each slide becomes one block with the same look. An agent rebuilds it into boxes when you need that. | One file with player, builds and notes. | Foreign objects show as a picture or a labelled box. |
 
@@ -116,9 +118,30 @@ Google Slides goes through `.pptx` because its API cannot create masters or layo
 | Fade, push and wipe transitions | Morph |
 | Builds: appear and fade, by click and by paragraph | Exit, emphasis, motion paths |
 | Tables | Merged cells |
+| Video and audio, with start, end, loop and poster | Script blocks |
 | Imported charts, moved as they are | Native bar, line and pie charts with "Edit data" |
 
 Builds play in the browser first. Each effect must pass a check in PowerPoint before the export writes it. Effects in an imported file survive, except those on a shape you delete.
+
+## Video and scripts
+
+There are three ways for something to move on a slide. The JSON says what is there; code only plays it.
+
+| Kind | Stored as | In PowerPoint |
+|---|---|---|
+| Build | Data in `slide.builds` | A native animation, once the effect has passed its check there |
+| Video or audio | A `Media` block and a file in `assets/` | Native media |
+| Script block: Three.js, Lottie, D3, an interactive demo | A module in `assets/`, with its settings as JSON | Its poster, or a recorded video |
+
+The settings of a Script block are ordinary JSON, so a person changes a colour or a speed in a side panel, through `apply`, without touching the code.
+
+A Script block keeps three rules:
+
+1. **It is isolated.** It runs in an `iframe` with `sandbox="allow-scripts"` and no `allow-same-origin`, under a content security policy that blocks network requests. It receives its own settings, the slide's step and the time, and nothing else of the deck or the session.
+2. **It works offline.** Its libraries are files in `assets/`, with their licences, never links to a CDN.
+3. **It can draw any moment.** A module with a `duration` exports `seek(seconds)`, and the same time gives the same picture. Thumbnails, stepping backwards and recording need that. A module without one is interactive and exports as its poster.
+
+None of this is built or tested. Media comes with the player in slice 3. Script blocks come after it. An imported video stays `foreign` until slice 3.
 
 ## What was checked
 
@@ -155,8 +178,9 @@ Rerun the checks from `docs/research/engine-design/probes/`: `fable/run.sh`, the
 2. **Local canvas.** Draw slides, take PNGs, and select, move, resize, type and undo.
    - Test: fix five slides of a real deck on the canvas and five in PowerPoint. Let the agent continue after each. If `pull` was dropped, the PowerPoint half continues on the re-imported deck.
    - If you prefer PowerPoint, stop work on the canvas. The app can still hold the library, slide search and sharing, with PowerPoint as its editor, but then live co-editing goes.
-3. **New decks.** Create decks and slides, tables, player, presenter view, HTML in and out. The plugin switches over.
+3. **New decks.** Create decks and slides, tables, player, presenter view, video and audio, HTML in and out. The plugin switches over.
    - Test: give two real talks from it.
+   - Then Script blocks, once the player works.
 4. **App.** Accounts, library, slide search, sharing, co-editing, remote MCP, Google Slides.
 5. **Native charts and more builds.**
 
