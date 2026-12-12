@@ -27,7 +27,7 @@ for i,f in enumerate(sys.argv[1:]):
             elif e.tag==P+'grpSp': c['group']+=1
             elif e.tag==P+'graphicFrame':
                 u=e.find('.//'+A+'graphicData').get('uri').rsplit('/',1)[-1]; c['frame:'+u]+=1
-    key=hashlib.sha256(b''.join(z.read(s) for s in sorted(n) if re.fullmatch(r'ppt/slides/slide\d+\.xml',s))).hexdigest()
+    key=app+hashlib.sha256(b''.join(z.read(s) for s in sorted(n) if re.fullmatch(r'ppt/slides/slide\d+\.xml',s))).hexdigest()
     if key in seen: continue
     seen.add(key)
     print(i,app,dict(c)); 
