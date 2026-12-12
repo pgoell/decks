@@ -1,0 +1,11 @@
+// probe: no-build editor. plain Node serves node_modules as ES modules through an import map
+import {createServer} from 'node:http';import {readFileSync,existsSync} from 'node:fs';import {spawn} from 'node:child_process';
+const pk=['prosemirror-view','prosemirror-state','prosemirror-model','prosemirror-transform','orderedmap'];
+const map=Object.fromEntries(pk.map(p=>{const j=JSON.parse(readFileSync(`node_modules/${p}/package.json`));return[p,`/node_modules/${p}/${(j.exports?.import??j.module).replace('./','')}`]}));
+let html=`<!doctype html><script type=importmap>${JSON.stringify({imports:map})}</script><style>body{margin:0}.slide{position:relative;width:1920px;height:1080px;background:#fff}.slide>*{position:absolute}</style>
+<div class=slide><div id=t style="left:96px;top:80px;width:1728px;font:64px sans-serif"></div><svg style="left:960px;top:260px" width=800 height=600><circle cx=300 cy=300 r=200 fill=teal /></svg></div>
+<script type=module>import {Schema} from 'prosemirror-model';import {EditorState} from 'prosemirror-state';import {EditorView} from 'prosemirror-view';
+const s=new Schema({nodes:{doc:{content:'p+'},p:{content:'text*',toDOM:()=>['p',0]},text:{}}});let v=new EditorView(t,{state:EditorState.create({schema:s,doc:s.node('doc',null,[s.node('p',null,[s.text('Why decks')])])})});v.dispatch(v.state.tr.insertText('as code',10));document.title='ok';</script>`;
+const sv=createServer((q,r)=>{if(q.url==='/')return r.setHeader('content-type','text/html'),r.end(html);const f='.'+q.url;if(existsSync(f))return r.setHeader('content-type','text/javascript'),r.end(readFileSync(f));r.statusCode=404;r.end()}).listen(0,'127.0.0.1',()=>{
+ const u=`http://127.0.0.1:${sv.address().port}/`,base=['--headless=new','--no-sandbox',`--user-data-dir=${process.cwd()}/chrome`,'--window-size=1920,1080','--virtual-time-budget=3000'];
+ const t0=Date.now();const c=spawn('google-chrome',[...base,'--screenshot='+process.cwd()+'/slide.png',u]);c.on('close',()=>{console.log('png ms',Date.now()-t0);let o='';const d=spawn('google-chrome',[...base,'--dump-dom',u]);d.stdout.on('data',x=>o+=x);d.on('close',()=>{console.log(o.match(/<div id="t"[\s\S]*?<\/div><\/div>/)?.[0]??o.slice(0,600));sv.close()})})});

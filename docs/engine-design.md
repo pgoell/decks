@@ -141,7 +141,7 @@ Rerun the checks from `docs/research/engine-design/probes/`: `fable/run.sh`, the
 | `pptxkit` #2, open and save (P2) | Keep. It comes first. |
 | `pptxkit` #3 to #5, slides, theme, text (P3 to P5) | Keep, rewritten to work on the JSON deck |
 | `pptxkit` #6, charts (P6) | Move to last |
-| `pptxkit` #7, check and render (P7) | Render through Chromium. This machine has no LibreOffice. |
+| `pptxkit` #7, check and render (P7) | Render through Chromium. PowerPoint, or LibreOffice in its container, gives a second picture. |
 | #399: PowerPoint only, no HTML | Drop |
 | `pgoell-claude-tools` #405, delete the hosted editor | Hold until `pptxkit/editor` replaces it |
 | Blattomat's editor | Port ideas, not files. The word `session` is in 42 of its 49 editor files, so the parts depend on each other. Its licence is open (blattwerk #889). |
