@@ -1,6 +1,8 @@
 # decks v0
 
-Status: settled after the competitor scan ([report](research/report.md)). Next step: turn it into issues. The open items at the end stay open until a test or a decision closes them.
+Status: partly replaced on 2026-12-12 by [engine-design.md](engine-design.md), which wins where the two differ. The architecture table, the storage and the phases below are out. The canvas, locks, comments, privacy and animation model still hold.
+
+Original status: settled after the competitor scan ([report](research/report.md)). Next step: turn it into issues. The open items at the end stay open until a test or a decision closes them.
 
 A slide editor: a 16:9 canvas like PowerPoint, typed blocks plus raw HTML, SVG and JavaScript blocks, themes, slide masters and layouts, MCP tools for agents, and export to HTML, PDF and pptx. It runs in the browser. The wider idea and later phases are in [idea.md](idea.md).
 

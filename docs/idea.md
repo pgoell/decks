@@ -2,7 +2,7 @@
 
 A slide editor that works like PowerPoint for people and like a typed document for agents. Blattomat does this for worksheets; decks does it for talks.
 
-Status: idea, 2026-10-20. The scope of the first version is in [spec-v0.md](spec-v0.md). Everything here that is not in that spec comes later, but the data model must leave room for it.
+Status: idea, 2026-10-20. The design and the order of work are in [engine-design.md](engine-design.md). The scope of the first version is in [spec-v0.md](spec-v0.md). Everything here that is not in that spec comes later, but the data model must leave room for it.
 
 ## Why
 
