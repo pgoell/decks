@@ -104,7 +104,7 @@ The app is a Node server with SQLite. It adds accounts, the deck library, sharin
 ## Several writers
 
 - The host puts transactions in order: the local server for a folder, the app for a hosted deck.
-- A write is refused only if someone else has since changed the same property. An agent can rewrite a title while you drag it.
+- A write is out of date only if someone else has since changed the same property. Then it is refused, as is one to a locked block, to something that is gone, or that would break the deck. An agent can rewrite a title while you drag it.
 - While you type in a text box, others cannot write to its text.
 - Nobody can change a locked block by accident. A change must name the block in `unlock`, and the log shows that.
 - A move of a block to another slide lands whole or not at all.
