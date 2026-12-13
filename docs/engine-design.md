@@ -22,10 +22,12 @@ deck.json          title, theme, masters, layouts
 slides/<id>.json   one file per slide
 assets/            images, video, fonts, never inside the JSON
 origin.pptx        the imported file, unchanged
-.deck/             the log of transactions, and each export
+.deck/             the truth: a snapshot, the log of transactions, and each export
 ```
 
 In memory it is one `Deck`. The files are split for agents, not for speed: a 100-slide deck is about 170,000 tokens in one file, and one slide is about 1,700 (estimated at 3.5 characters per token, on a generated deck with 10 blocks per slide). Git diffs stay small too. One transaction can touch several files, so the library writes the log first and repairs a half-finished save from it.
+
+`deck.json` and the slides are copies of what `.deck/` holds, and anybody may edit them. Each carries the version it was written from, such as `"8-1f3a9c2b"`, so a save of an old copy is merged and does not revert others. The mark behind the number tells this deck's versions from those of another copy of the folder. `"unlock": ["b2"]` in a file names a locked block that the edit may change.
 
 Two rules keep old decks and old library versions working when animations and other features grow:
 
@@ -49,17 +51,21 @@ type Media = { type: 'video' | 'audio'; asset: string; poster?: string; start?: 
 type Script = { type: 'script'; asset: string; settings: Record<string, Json>; poster: string; duration?: number } // seconds; absent: interactive
 type Src = { part: string; creationId?: string; shape: number; nth: number; sha: string }
 
-type Op = { t: 'set'; id: Id; path: string; value: Json } | { t: 'add'; parent: Id; id: Id; node: Json } | { t: 'del'; id: Id }
-type Tx = { id: Id; actor: Actor; base: number; ops: Op[]; unlock?: Id[]; onStale: 'refuse' | 'skip' }
+type Op = { t: 'set'; id: Id; path: string; value?: Json }   // no value: the property goes away
+	| { t: 'add'; parent: Id; in: 'slides' | 'layouts' | 'masters' | 'blocks' | 'builds'; id: Id; node: Json }
+	| { t: 'del'; id: Id }                                // each may have its own, later `base`
+type Tx = { id: Id; actor: string | null; base: number; ops: Op[]; unlock?: Id[]; onStale: 'refuse' | 'skip'; undoes?: number }
+type Entry = { version: number; tx: Tx; inverse: Op[] }  // one line of the log
 
-apply(deck: Deck, tx: Tx, since?: Tx[]): { deck: Deck; inverse: Op[]; refused: Refusal[]; warnings: Warning[] }
+apply(deck: Deck, tx: Tx, log?: Entry[]): { deck: Deck; entry?: Entry; refused: Refusal[] }
+undo(deck: Deck, log: Entry[], version: number, actor: string | null): { tx: Tx; refused: Refusal[] }
 diff(base: Deck, edited: Deck): Op[]
 importPptx(file: Uint8Array): Promise<{ deck: Deck; assets: Assets; report: Loss[] }>
 exportPptx(deck: Deck, assets: Assets, origin?: Uint8Array): Promise<Exported>
 pull(exported: Exported, edited: Uint8Array): Promise<Tx>          // a file that comes back from PowerPoint
 
 type Exported = { file: Uint8Array; map: Record<Id, Src>; version: number; report: Loss[] }
-type Result = { version: number; refused: Refusal[]; warnings: Warning[] }
+type Result = { version: number; refused: Refusal[]; problems: Problem[] }   // problems: files that cannot be read
 
 interface Host { read(): Promise<Deck>; apply(tx: Tx): Promise<Result>; watch(cb: (tx: Tx) => void): () => void }
 mountEditor(el: HTMLElement, host: Host): void            // the same editor, on a local folder or on the app
@@ -97,7 +103,8 @@ The app is a Node server with SQLite. It adds accounts, the deck library, sharin
 - The host puts transactions in order: the local server for a folder, the app for a hosted deck.
 - A write is refused only if someone else has since changed the same property. An agent can rewrite a title while you drag it.
 - While you type in a text box, others cannot write to its text.
-- An agent cannot change a locked block by accident. It must name the block in `unlock`, and the log shows that.
+- Nobody can change a locked block by accident. A change must name the block in `unlock`, and the log shows that.
+- A move of a block to another slide lands whole or not at all.
 - Undo is a new transaction. One agent transaction is one undo step.
 - There is no CRDT. The [scan](research/report.md) gives the reasons.
 
