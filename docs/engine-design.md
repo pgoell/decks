@@ -44,12 +44,18 @@ type Slide = { order: string; layout: Id; notes: Para[]; hidden?: boolean; trans
 	blocks: Record<Id, Block>; builds: Record<Id, Build> }
 type Block = { order: string; slot?: { type: PhType; idx: number }
 	box?: Box               // absent: the block takes its box from the layout
-	locked?: boolean; src?: Src; content: Content }
+	locked?: boolean; src?: Id   // the imported block that this is, or is a copy of
+	name?: string; alt?: string; hidden?: boolean; content: Content }
 type Content = Text | Shape | Image | Table | Chart | Svg | Html | Media | Script
 	| { type: 'foreign'; label: string; preview?: string } // SmartArt: can move, cannot be edited inside
+type Text = { type: 'text'; paras: Para[]; fill?: Color }
+type Shape = { type: 'shape'; geom: string; paras?: Para[]; fill?: Color }
+type Para = { runs: Run[]; level?: number; align?: 'left' | 'center' | 'right' | 'justify' }
+type Run = { text: string; bold?: boolean; italic?: boolean; underline?: boolean; size?: number // px: 2 px are 1 pt
+	color?: Color; font?: string; link?: string; field?: string }  // link: an address, or `#` and a slide's id
+type Color = string             // '#1f3864', 'accent1', 'accent1+lumMod:75000'
 type Media = { type: 'video' | 'audio'; asset: string; poster?: string; start?: number; end?: number; loop?: boolean; play: 'click' | 'auto' }
 type Script = { type: 'script'; asset: string; settings: Record<string, Json>; poster: string; duration?: number } // seconds; absent: interactive
-type Src = { part: string; creationId?: string; shape: number; nth: number; sha: string }
 
 type Op = { base?: number } & (                          // `base`: what its writer saw, if later than the Tx's
 	| { t: 'set'; id: Id; path: string; value?: Json }   // no value: the property goes away
@@ -62,10 +68,12 @@ apply(deck: Deck, tx: Tx, log?: Entry[]): { deck: Deck; entry?: Entry; refused: 
 undo(deck: Deck, log: Entry[], version: number, actor: string | null): { tx: Tx; refused: Refusal[] }
 diff(base: Deck, edited: Deck): Op[]
 importPptx(file: Uint8Array): Promise<{ deck: Deck; assets: Assets; report: Loss[] }>
-exportPptx(deck: Deck, assets: Assets, origin?: Uint8Array): Promise<Exported>
-pull(exported: Exported, edited: Uint8Array): Promise<Tx>          // a file that comes back from PowerPoint
+exportPptx(deck: Deck, assets: Assets, origin: Uint8Array): Promise<Exported>  // without an origin: slice 3
+pull(exported: Exported, edited: Uint8Array): Promise<{ tx: Tx; assets: Assets; report: Loss[]; matched: Matched }>  // a file that comes back from PowerPoint
 
-type Exported = { file: Uint8Array; map: Record<Id, Src>; version: number; report: Loss[] }
+type Exported = { file: Uint8Array; deck: Id; version: number; map: Record<Id, Placed>; report: Loss[] }
+type Placed = { order: string; part: string; shape?: number; nth?: number; src?: Id }
+type Loss = { what: string; why: string; slide?: Id; block?: Id; name?: string }
 type Result = { version: number; refused: Refusal[]; problems: Problem[] }   // problems: files that cannot be read
 
 interface Host { read(): Promise<Deck>; apply(tx: Tx): Promise<Result>; watch(cb: (tx: Tx) => void): () => void }
@@ -75,6 +83,10 @@ mountEditor(el: HTMLElement, host: Host): void            // the same editor, on
 Import, export and `pull` are async, because the unpacking built into Node and browsers is. `apply` and `diff` are not.
 
 `apply` gives no warnings about how a slide looks, such as text that overflows. Those come from `check`.
+
+Import gives the same ids each time it reads a file. So the export reads the original again, compares, and writes only what differs. A block's `src` is the id it had at import, so a copy in JSON becomes a copy of the shape, also of a SmartArt.
+
+`pull` sees what a deck can hold. A shadow or a chart colour that was changed in PowerPoint stays in that file, and the next export starts from the first original without it. Taking the edited file as the new original would keep it. That is not built.
 
 A block without a `box` inherits its place. If the export wrote a box on every placeholder, PowerPoint's Change Layout would no longer move them.
 
