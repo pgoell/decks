@@ -1,2 +1,4 @@
-# Written by the research skill; nobody edits these by hand.
+# Written by the research skill and the design arena; nobody edits these by hand.
 docs/research/**
+# bun's text lockfile, which the script's own list does not know yet
+bun.lock

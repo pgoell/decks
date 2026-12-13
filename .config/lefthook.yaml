@@ -1,8 +1,3 @@
-# Git hooks. Installed by `mise run install`.
-#
-# pre-commit stays fast (lint, format and file size only). Anything slow enough to make
-# you reach for --no-verify belongs in pre-push instead.
-
 commit-msg:
   commands:
     cog:
@@ -14,6 +9,10 @@ pre-commit:
       run: mise run lint
     file-size:
       run: scripts/check-file-size {staged_files}
+    fan-out:
+      run: scripts/check-fan-out {staged_files}
+    comments:
+      run: mise exec -- scripts/check-comments
 
 pre-push:
   commands:
@@ -23,3 +22,7 @@ pre-push:
       run: mise run check-commits
     file-size:
       run: scripts/check-file-size
+    fan-out:
+      run: scripts/check-fan-out --all
+    comments:
+      run: mise exec -- scripts/check-comments origin/master

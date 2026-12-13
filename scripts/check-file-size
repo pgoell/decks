@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Canonical copy: plugins/structure/skills/setting-up-the-checks/assets/check-file-size
+# in pgoell/pgoell-claude-tools. Every other copy stays byte-identical to it.
+#
 # Fail when an authored file passes 5000 tokens (bytes/4); checks the given
 # paths, or every tracked file.
 set -euo pipefail
@@ -21,21 +24,66 @@ EXCLUDES=(
 
 # A repo adds its own globs in .file-size-excludes at its root: one per line,
 # "#" starts a comment line, blank lines are skipped. A missing file adds none.
-top=$(git rev-parse --show-toplevel)
+# "\n", "\t", "\r" and "\s" stand for a newline, tab, CR and space, so that the
+# name a report shows works here; git reads every other "\" (see escape, below).
+# Only a regular file counts, and only its first MiB: a repo nobody has read may
+# hold a FIFO, a symlink to a device or a huge file there.
+# A line over 512 bytes or with more than 4 "**" is skipped, and so is every glob
+# after the 1024th: each could cost seconds to hours, or pass the limit for git's
+# arguments. A file they fail to skip gets reported.
+# tr first: a NUL between two "*" would hide a "**" from awk.
+# $(...) strips every newline that ends the name, so the output ends in a mark.
+top=$(git rev-parse --show-toplevel && echo x)
+top=${top%$'\n'x}
 if [ -f "$top/.file-size-excludes" ]; then
+  escapes=0
   while IFS= read -r glob || [ -n "$glob" ]; do
     glob=${glob%$'\r'}
     glob=${glob#"${glob%%[![:space:]]*}"}
     glob=${glob%"${glob##*[![:space:]]}"}
     case $glob in '' | '#'*) continue ;; esac
+    # No real file needs 64 KiB of such lines: the loop could cost minutes on a file
+    # nobody has read.
+    case $glob in *\\*) escapes=$((escapes + ${#glob})) ;; esac
+    if [ "$escapes" -le 65536 ]; then
+      rest=$glob
+      glob=
+      while [[ $rest == *\\* ]]; do
+        glob+=${rest%%\\*}
+        rest=${rest#*\\}
+        case ${rest:0:1} in
+          n) glob+=$'\n' ;;
+          t) glob+=$'\t' ;;
+          r) glob+=$'\r' ;;
+          s) glob+=' ' ;;
+          *) glob+=\\${rest:0:1} ;;
+        esac
+        rest=${rest:1}
+      done
+      glob+=$rest
+    fi
     EXCLUDES+=("$glob")
-  done <"$top/.file-size-excludes"
+  done < <(head -c 1048576 "$top/.file-size-excludes" 2>/dev/null | LC_ALL=C tr '\0' '\1' 2>/dev/null | LC_ALL=C awk 'length($0) <= 512 && !/^[ \t\r]*(#|$)/ && gsub(/\*\*+/, "&") <= 4 { if (++n > 1024) exit; print }')
 fi
 
 # The "top" magic anchors excludes at the repo root while arguments resolve
 # against the caller's directory.
 pathspecs=()
 for glob in "${EXCLUDES[@]}"; do pathspecs+=(":(top,exclude,glob)$glob"); done
+
+# Sets escaped to name $1 as one line that survives a line reader: "\" as "\\",
+# newline, tab and CR as "\n", "\t", "\r", and a "#" or space that starts it as
+# "\#", "\s". Each name gets its own call, so none can merge.
+escape() {
+  escaped=${1//\\/\\\\}
+  escaped=${escaped//$'\n'/\\n}
+  escaped=${escaped//$'\t'/\\t}
+  escaped=${escaped//$'\r'/\\r}
+  case $escaped in
+    '#'*) escaped=\\$escaped ;;
+    ' '*) escaped=\\s${escaped# } ;;
+  esac
+}
 
 # Files, not process substitutions, so a git failure stops the script.
 list=$(mktemp)
@@ -86,7 +134,8 @@ while IFS= read -r bytes; do
   i=$((i + 1))
   tokens=$((bytes / 4))
   if [ "$tokens" -gt "$LIMIT" ]; then
-    echo "file-size: $path is ~$tokens tokens (bytes/4); the limit is $LIMIT." >&2
+    escape "$path"
+    echo "file-size: $escaped is ~$tokens tokens (bytes/4); the limit is $LIMIT." >&2
     failed=1
   fi
 done <"$sizes"
@@ -108,11 +157,17 @@ printf '%s\n' \
   '   not need to know how it works inside.' \
   "3. Check: if the new module's interface is nearly as big as its body, or every" \
   '   caller still reaches into its details, you picked the wrong line. Try again.' \
+  '   If one honest second try finds no such group, stop splitting and say so. A' \
+  '   person then chooses: split it another way, or add it to .file-size-excludes' \
+  '   with a comment line above it that says why.' \
+  'Keep the split small: move code without changing what it does, touch callers' \
+  'only to fix imports, and split no other file. Say in your final message which' \
+  'file you split and where each part went.' \
   '- Tests: split by the behaviour or module under test, one file per unit,' \
   '  shared fixtures in one helper.' \
   '- Docs: split by topic into a folder with an index page that links them.' \
-  '- Data (word lists, fixtures): move it into a data file and add it to the' \
-  '  exclude list, if no person or agent edits it by hand.' \
+  '- Data (word lists, fixtures): move it into a data file and add it to' \
+  '  .file-size-excludes at the repo root, if no person or agent edits it by hand.' \
   '- Skills: a SKILL.md over the limit moves step detail into references/ and' \
   '  links it from the step that needs it.' >&2
 exit 1

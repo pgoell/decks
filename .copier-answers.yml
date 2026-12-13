@@ -1,10 +1,10 @@
 # Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
-_commit: ee98796
+_commit: '9022885'
 _src_path: gh:pgoell/project-template
-author_email: pascal98kraus@gmail.com
-author_name: pgoell
+approvers: pgoell
+context: personal
 default_branch: master
-description: Slide deck editor for people and agents
-package_name: decks
+description: Deck library, sharing and co-editing for people and agents, around the
+    pptxkit engine
 project_name: decks
-python_version: '3.14'
+stack: typescript
