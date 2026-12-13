@@ -54,9 +54,9 @@ type Tx = { id: Id; actor: Actor; base: number; ops: Op[]; unlock?: Id[]; onStal
 
 apply(deck: Deck, tx: Tx, since?: Tx[]): { deck: Deck; inverse: Op[]; refused: Refusal[]; warnings: Warning[] }
 diff(base: Deck, edited: Deck): Op[]
-importPptx(file: Uint8Array): { deck: Deck; assets: Assets; report: Loss[] }
-exportPptx(deck: Deck, assets: Assets, origin?: Uint8Array): Exported
-pull(exported: Exported, edited: Uint8Array): Tx          // a file that comes back from PowerPoint
+importPptx(file: Uint8Array): Promise<{ deck: Deck; assets: Assets; report: Loss[] }>
+exportPptx(deck: Deck, assets: Assets, origin?: Uint8Array): Promise<Exported>
+pull(exported: Exported, edited: Uint8Array): Promise<Tx>          // a file that comes back from PowerPoint
 
 type Exported = { file: Uint8Array; map: Record<Id, Src>; version: number; report: Loss[] }
 type Result = { version: number; refused: Refusal[]; warnings: Warning[] }
@@ -64,6 +64,8 @@ type Result = { version: number; refused: Refusal[]; warnings: Warning[] }
 interface Host { read(): Promise<Deck>; apply(tx: Tx): Promise<Result>; watch(cb: (tx: Tx) => void): () => void }
 mountEditor(el: HTMLElement, host: Host): void            // the same editor, on a local folder or on the app
 ```
+
+Import, export and `pull` are async, because the unpacking built into Node and browsers is. `apply` and `diff` are not.
 
 A block without a `box` inherits its place. If the export wrote a box on every placeholder, PowerPoint's Change Layout would no longer move them.
 
