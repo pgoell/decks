@@ -73,6 +73,7 @@ pull(exported: Exported, edited: Uint8Array): Promise<{ tx: Tx; assets: Assets; 
 
 type Exported = { file: Uint8Array; deck: Id; version: number; map: Record<Id, Placed>; report: Loss[] }
 type Placed = { order: string; part: string; shape?: number; nth?: number; src?: Id }
+type Matched = { shapes: number; found: number; creationIds: number; kept: number } // went out, came back; with a creation id, with the same one
 type Loss = { what: string; why: string; slide?: Id; block?: Id; name?: string }
 type Result = { version: number; refused: Refusal[]; problems: Problem[] }   // problems: files that cannot be read
 
@@ -86,7 +87,9 @@ Import, export and `pull` are async, because the unpacking built into Node and b
 
 Import gives the same ids each time it reads a file. So the export reads the original again, compares, and writes only what differs. A block's `src` is the id it had at import, so a copy in JSON becomes a copy of the shape, also of a SmartArt.
 
-`pull` sees what a deck can hold. A shadow or a chart colour that was changed in PowerPoint stays in that file, and the next export starts from the first original without it. Taking the edited file as the new original would keep it. That is not built.
+`pull` sees what a deck can hold. A shadow or a chart colour that was changed in PowerPoint stays in that file, and the next export starts from the first original without it. Taking the edited file as the new original would keep it. That is not built (pgoell/pptxkit#28).
+
+`pull` matches shapes by the `creationId` in both files, then by shape id, then by place. A shape that was put into a group in PowerPoint stays in the deck as it was exported, and `report` names it: an edit to its text is not taken over. So read `report` after each `pull`.
 
 A block without a `box` inherits its place. If the export wrote a box on every placeholder, PowerPoint's Change Layout would no longer move them.
 
@@ -102,6 +105,8 @@ The library is one npm package in plain JavaScript with JSDoc types and no build
 | `pptxkit/editor` | the canvas | browser |
 | `pptxkit/node` | a deck folder as a `Host`, local server, MCP over stdio | Node |
 | `pptxkit/chromium` | slide PNGs, PDF, measured overflow and overlap | Node with Chromium |
+
+From slice 3 on, a deck can be exported without an original. Until then the export needs the file that the deck came from.
 
 A skill runs `import` or `new`, changes the deck, then runs `check`, `snapshot` and `export`. A person runs `edit`, which opens the canvas on localhost, or edits the exported `.pptx` in PowerPoint and runs `pull`.
 
