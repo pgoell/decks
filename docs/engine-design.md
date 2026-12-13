@@ -27,7 +27,7 @@ origin.pptx        the imported file, unchanged
 
 In memory it is one `Deck`. The files are split for agents, not for speed: a 100-slide deck is about 170,000 tokens in one file, and one slide is about 1,700 (estimated at 3.5 characters per token, on a generated deck with 10 blocks per slide). Git diffs stay small too. One transaction can touch several files, so the library writes the log first and repairs a half-finished save from it.
 
-`deck.json` and the slides are copies of what `.deck/` holds, and anybody may edit them. Each carries the version it was written from, such as `"8-1f3a9c2b"`, so a save of an old copy is merged and does not revert others. The mark behind the number tells this deck's versions from those of another copy of the folder. `"unlock": ["b2"]` in a file names a locked block that the edit may change.
+`deck.json` and the slides are copies of what `.deck/` holds, and anybody may edit them. Each carries the version it was written from, such as `"8-1f3a9c2b"`, so a save of an old copy is merged and does not revert others. The mark behind the number tells this deck's versions from those of another copy of the folder. `pptxkit/node` checks it and reports a version it does not know; in memory a version is only the number. `"unlock": ["b2"]` in a file names a locked block that the edit may change.
 
 Two rules keep old decks and old library versions working when animations and other features grow:
 
@@ -51,9 +51,10 @@ type Media = { type: 'video' | 'audio'; asset: string; poster?: string; start?: 
 type Script = { type: 'script'; asset: string; settings: Record<string, Json>; poster: string; duration?: number } // seconds; absent: interactive
 type Src = { part: string; creationId?: string; shape: number; nth: number; sha: string }
 
-type Op = { t: 'set'; id: Id; path: string; value?: Json }   // no value: the property goes away
+type Op = { base?: number } & (                          // `base`: what its writer saw, if later than the Tx's
+	| { t: 'set'; id: Id; path: string; value?: Json }   // no value: the property goes away
 	| { t: 'add'; parent: Id; in: 'slides' | 'layouts' | 'masters' | 'blocks' | 'builds'; id: Id; node: Json }
-	| { t: 'del'; id: Id }                                // each may have its own, later `base`
+	| { t: 'del'; id: Id })
 type Tx = { id: Id; actor: string | null; base: number; ops: Op[]; unlock?: Id[]; onStale: 'refuse' | 'skip'; undoes?: number }
 type Entry = { version: number; tx: Tx; inverse: Op[] }  // one line of the log
 
@@ -72,6 +73,8 @@ mountEditor(el: HTMLElement, host: Host): void            // the same editor, on
 ```
 
 Import, export and `pull` are async, because the unpacking built into Node and browsers is. `apply` and `diff` are not.
+
+`apply` gives no warnings about how a slide looks, such as text that overflows. Those come from `check`.
 
 A block without a `box` inherits its place. If the export wrote a box on every placeholder, PowerPoint's Change Layout would no longer move them.
 
